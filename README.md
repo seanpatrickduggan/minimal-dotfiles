@@ -38,6 +38,10 @@ docker run -it -v $(pwd):/home/devuser/configs minimal-dotfiles
 - `Ctrl+hjkl` moves through nvim splits and on into tmux panes. With a single pane the keys go
   to the shell, so `Ctrl+L` clears and `Ctrl+K` cuts. `Ctrl+A` then `a` sends a real `Ctrl+A`.
 - nvim skips the clipboard for yanks over 500 KB and says so.
+- `SYNC` in the status bar means you are typing into every pane (`Ctrl+A` then `*` turns it off).
+  `ZOOM` means the window's other panes are hidden (`Ctrl+A` then `z`).
+- `Space` `sg` in nvim takes all you type as one search pattern, spaces included. It is a regex, so
+  type `foo\(` to find `foo(`. Use `:grep` when you need `rg` flags.
 
 ## Windows Client Notes
 

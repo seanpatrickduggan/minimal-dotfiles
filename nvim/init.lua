@@ -163,6 +163,11 @@ vim.keymap.set("n", "<C-Left>", "<C-w><", { desc = "Shrink split width" })
 vim.keymap.set("n", "<C-Right>", "<C-w>>", { desc = "Expand split width" })
 
 -- File explorer (netrw, built-in)
+vim.g.netrw_winsize = 25
+-- netrw takes Ctrl-H and Ctrl-L for these two commands unless they are mapped to something
+-- else. Map them to nothing, so Ctrl-L goes from the explorer to your file.
+vim.keymap.set("n", "<Plug>(unused1)", "<Plug>NetrwHideEdit")
+vim.keymap.set("n", "<Plug>(unused2)", "<Plug>NetrwRefresh")
 vim.keymap.set("n", "<C-p>", ":Lexplore<CR>", { desc = "Toggle file explorer" })
 
 -- Buffer navigation
@@ -178,17 +183,25 @@ if vim.fn.executable("rg") == 1 then
     vim.opt.grepprg = "rg --vimgrep --smart-case"
     vim.opt.grepformat = "%f:%l:%c:%m"
 end
--- "silent grep!" skips the "Press ENTER" stop and stays put; results open in a list
-vim.keymap.set("n", "<leader>sg", ":silent grep! ", { desc = "Grep search" })
-vim.keymap.set("n", "<leader>sw", function()
-    vim.cmd("silent grep! " .. vim.fn.shellescape(vim.fn.expand("<cword>"), true))
-end, { desc = "Grep current word" })
+-- :Grep takes the rest of the line as one pattern, so spaces, # and % need no quoting.
+-- Use plain :grep to pass rg flags. Results open in a list.
+vim.api.nvim_create_user_command("Grep", function(cmd)
+    local pattern = vim.fn.escape(vim.fn.shellescape(cmd.args, true), "|")
+    vim.cmd("silent grep! -- " .. pattern) -- silent and ! skip "Press ENTER" and stay put
+end, { nargs = "+" })
+vim.keymap.set("n", "<leader>sg", ":Grep ", { desc = "Grep search" })
+vim.keymap.set("n", "<leader>sw", ":Grep <C-r><C-w><CR>", { desc = "Grep current word" })
 vim.api.nvim_create_autocmd("QuickFixCmdPost", {
     desc = "Show grep results",
     group = vim.api.nvim_create_augroup("grep-results", { clear = true }),
     pattern = "grep",
     callback = function()
-        if #vim.fn.getqflist() > 0 then vim.cmd("copen") else vim.notify("No matches") end
+        if #vim.fn.getqflist() > 0 then
+            vim.cmd("copen")
+        else
+            vim.cmd("cclose")
+            vim.schedule(function() vim.notify("No matches") end) -- later, or "silent" hides it
+        end
     end,
 })
 
