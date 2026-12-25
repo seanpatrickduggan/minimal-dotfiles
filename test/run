@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Drives the configs in the RHEL 8 container the way a terminal would, and checks the results.
+#   test/run                everything, on the server's versions (nvim 0.8, tmux 2.7)
+#   test/run --host-tools   the same on this machine's nvim and tmux (NixOS only)
+#   test/run -k picker      only tests with "picker" in the name; other pytest options work too
+set -euo pipefail
+cd "$(dirname "$0")/.."
+docker build -q -t minimal-dotfiles-test . >/dev/null
+
+export PYTHONDONTWRITEBYTECODE=1
+args=(-p no:cacheprovider -q -n "${WORKERS:-6}" "$@")
+if python3 -c 'import pyte, pytest, xdist' 2>/dev/null; then
+    exec python3 -m pytest test "${args[@]}"
+fi
+exec nix-shell -p 'python3.withPackages (p: with p; [ pyte pytest pytest-xdist ])' \
+    --run "python3 -m pytest test $(printf '%q ' "${args[@]}")"

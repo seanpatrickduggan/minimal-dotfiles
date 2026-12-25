@@ -9,6 +9,7 @@ Plugin-free configs for neovim, tmux, and zsh.
 - **zsh** — git branch in prompt, fzf/zoxide integration, history search, tab completion
 - **Dockerfile** — Rocky Linux 8 container for testing
 - **deploy.sh** — symlinks configs into place
+- **test/** — checks that use the configs in the container the way you would: keys, mouse, pastes
 
 ## Usage
 
@@ -16,6 +17,9 @@ Plugin-free configs for neovim, tmux, and zsh.
 # Test in container
 docker build -t minimal-dotfiles .
 docker run -it -v $(pwd):/home/devuser/configs minimal-dotfiles
+
+# Check everything (about a minute; needs Docker, plus Nix or Python with pyte, pytest and pytest-xdist)
+test/run
 
 # Deploy on a real machine
 ./deploy.sh

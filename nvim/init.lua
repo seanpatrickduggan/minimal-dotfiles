@@ -113,7 +113,9 @@ end
 local function paste()
     if vim.env.TMUX then
         local text = vim.fn.system({ "tmux", "save-buffer", "-" })
-        if vim.v.shell_error == 0 then return { vim.split(text, "\n"), "" } end
+        local lines = vim.split(text, "\n")
+        -- tmux only keeps the text. If it is still our own copy, we know if it was lines or a block
+        if vim.v.shell_error == 0 and not vim.deep_equal(lines, copied[1]) then return { lines, "" } end
     end
     return copied
 end
