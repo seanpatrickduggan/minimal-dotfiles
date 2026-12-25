@@ -1,10 +1,10 @@
 # Minimal Portable Dotfiles
 
-Plugin-free configs for neovim, tmux, and zsh.
+Configs for neovim, tmux, and zsh that need no plugin manager and no internet.
 
 ## What's Included
 
-- **nvim** — plugin-free `init.lua` with LSP keymaps, ripgrep integration, netrw
+- **nvim** — plugin-free `init.lua` with fzf pickers, LSP keymaps, ripgrep integration, netrw
 - **tmux** — vi mode, Ctrl+hjkl pane navigation, simple status bar
 - **zsh** — git branch in prompt, fzf/zoxide integration, history search, tab completion
 - **Dockerfile** — Rocky Linux 8 container for testing
@@ -25,6 +25,25 @@ test/run
 ./deploy.sh
 ```
 
+## Finding Files and Text in nvim
+
+These use the same keys as Telescope. Without fzf installed, `sf`, `sg` and `sw` fall back to `:find`
+and `:Grep`.
+
+| Keys | Lists |
+|---|---|
+| `Space` `sf` | Files, newest first |
+| `Space` `sg` | Matching lines as you type. It is a regex, so type `foo\(` to find `foo(` |
+| `Space` `sw` | Lines with the word under the cursor |
+| `Space` `Space` | Open buffers, last used first, so `Enter` goes back to the previous one |
+| `Space` `s.` | Recently opened files |
+| `Space` `sr` | The last list again, with your search still in it |
+
+- In a list, `Ctrl+J`/`Ctrl+K` move and `Enter` opens. `Ctrl+X`, `Ctrl+V` and `Ctrl+T` open in a split,
+  a vertical split or a tab.
+- `Tab` marks several, and `Enter` then puts them in the quickfix list. `Ctrl+Q` does that with all of them.
+- To pass `rg` flags, use `:grep`, for example `:grep -t py foo`.
+
 ## Copy, Paste and Scrolling
 
 | Do this | What happens |
@@ -44,8 +63,6 @@ test/run
 - nvim skips the clipboard for yanks over 500 KB and says so.
 - `SYNC` in the status bar means you are typing into every pane (`Ctrl+A` then `*` turns it off).
   `ZOOM` means the window's other panes are hidden (`Ctrl+A` then `z`).
-- `Space` `sg` in nvim takes all you type as one search pattern, spaces included. It is a regex, so
-  type `foo\(` to find `foo(`. Use `:grep` when you need `rg` flags.
 
 ## Windows Client Notes
 
@@ -65,7 +82,8 @@ bindings = [
   { key = "V", mods = "Control", action = "Paste" },
 ]
 ```
-`Ctrl+V` then no longer reaches nvim. Use `Ctrl+Q` for visual block instead.
+`Ctrl+V` then no longer reaches nvim. Use `Ctrl+Q` for visual block instead. In the nvim lists above,
+open a file with `Ctrl+X` and turn the split upright with `Ctrl+W` `H`.
 
 ## Ideas / TODO
 

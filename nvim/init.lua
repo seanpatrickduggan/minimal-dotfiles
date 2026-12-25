@@ -207,6 +207,137 @@ vim.api.nvim_create_autocmd("QuickFixCmdPost", {
     end,
 })
 
+-------------------------------------------------------------------------------
+-- Pickers: fzf in a floating window, on the same keys as Telescope. Without fzf the plain
+-- versions above stay in place.
+--   Enter            open (Ctrl-X split, Ctrl-V vertical split, Ctrl-T tab)
+--   Tab, then Enter  mark several and list them in the quickfix window (Ctrl-Q lists all)
+-------------------------------------------------------------------------------
+local open_with = { ["ctrl-x"] = "split", ["ctrl-v"] = "vsplit", ["ctrl-t"] = "tab split" }
+local last_picker
+
+local function open_item(item, how)
+    -- From the explorer or the quickfix list, move to a window that holds a file
+    for _ = 1, vim.fn.winnr("$") do
+        if vim.bo.filetype ~= "netrw" and vim.bo.buftype ~= "quickfix" then break end
+        vim.cmd("wincmd w")
+    end
+    vim.cmd("normal! m'") -- so Ctrl-O comes back here
+    if how then vim.cmd(how) end
+    local buf = item.bufnr or vim.fn.bufadd(item.filename)
+    vim.bo[buf].buflisted = true
+    vim.cmd("buffer " .. buf)
+    if item.lnum then pcall(vim.api.nvim_win_set_cursor, 0, { item.lnum, (item.col or 1) - 1 }) end
+end
+
+-- p.source  what to list: a shell command, or a table of lines
+-- p.parse   turns a chosen line into a quickfix item
+-- p.args    extra fzf options
+-- p.scroll  where the preview starts, for lists that point at a line
+local function pick(p, query)
+    last_picker = p
+    local tmp, source = vim.fn.tempname(), p.source
+    if type(source) == "table" then
+        vim.fn.writefile(source, tmp .. ".in")
+        source = "cat " .. tmp .. ".in"
+    end
+
+    local buf = vim.api.nvim_create_buf(false, true)
+    local width, height = math.floor(vim.o.columns * 0.9), math.floor(vim.o.lines * 0.85)
+    local win = vim.api.nvim_open_win(buf, true, {
+        relative = "editor", style = "minimal", border = "rounded", width = width, height = height,
+        col = math.floor((vim.o.columns - width) / 2) - 1, row = math.floor((vim.o.lines - height) / 2) - 1,
+    })
+    vim.wo[win].winhighlight = "NormalFloat:Normal,FloatBorder:Normal"
+    local function close() pcall(vim.api.nvim_buf_delete, buf, { force = true }) end
+    vim.api.nvim_create_autocmd("WinLeave", { buffer = buf, once = true, callback = vim.schedule_wrap(close) })
+
+    local scroll = p.scroll and "," .. p.scroll or ""
+    local cmd = {
+        "sh", "-c", 'exec fzf "$@" > "$0"', tmp, "--multi", "--print-query", "--expect=ctrl-x,ctrl-v,ctrl-t",
+        "--bind=ctrl-q:select-all+accept,tab:toggle-out,shift-tab:toggle-in", "--prompt=" .. p.name .. "> ", "--query=" .. (query or ""),
+        -- beside the list, or above it when that would leave less than 60 columns
+        "--preview-window=right,50%,border-left" .. scroll .. ",<60(up,45%,border-bottom" .. scroll .. ")",
+    }
+    vim.list_extend(cmd, p.args)
+    vim.fn.termopen(cmd, {
+        env = { FZF_DEFAULT_COMMAND = source, SHELL = "/bin/sh" }, -- fzf runs its commands with $SHELL
+        on_exit = function(_, code)
+            if code == 2 then return end -- leave fzf's error on screen; any key closes it
+            close()
+            if code ~= 0 then return end -- cancelled, or nothing matched
+            local out, items = vim.fn.readfile(tmp), {}
+            p.query = out[1]
+            for i = 3, #out do items[#items + 1] = p.parse(out[i]) end
+            if #items == 1 then return open_item(items[1], open_with[out[2]]) end
+            vim.fn.setqflist({}, " ", { title = p.name .. ": " .. p.query, items = items })
+            vim.cmd("copen")
+        end,
+    })
+    vim.cmd("startinsert")
+end
+
+if vim.fn.executable("fzf") == 1 and vim.fn.executable("rg") == 1 then
+    local bat = "--preview=bat --color=always --style=numbers " -- without bat only the preview is missing
+    local function filename(line) return { filename = line } end
+
+    local files = {
+        name = "Files", parse = filename, args = { bat .. "--line-range=:500 -- {}" },
+        source = "rg --files --hidden --glob '!.git' --sortr=modified", -- newest first
+    }
+
+    local rg = "rg --column --line-number --no-heading --color=always --smart-case --hidden --glob '!.git'"
+    rg = "[ -z {q} ] || " .. rg .. " -e {q} || true" -- nothing typed, nothing listed
+    local grep = {
+        name = "Grep", source = "true",
+        args = {
+            "--disabled", "--ansi", "--delimiter=:", "--bind=start:reload:" .. rg, "--bind=change:reload:sleep 0.1; " .. rg,
+            bat .. "--highlight-line={2} -- {1}",
+        },
+        scroll = "+{2}-/2",
+        parse = function(line)
+            local file, lnum, col, text = line:match("^(.-):(%d+):(%d+):(.*)$")
+            return { filename = file, lnum = tonumber(lnum), col = tonumber(col), text = text }
+        end,
+    }
+
+    local function recent()
+        local exists = vim.tbl_filter(function(f) return vim.fn.filereadable(f) == 1 end, vim.v.oldfiles)
+        local names = vim.tbl_map(function(f) return vim.fn.fnamemodify(f, ":.") end, exists)
+        pick({ name = "Recent", source = names, parse = filename, args = files.args })
+    end
+
+    local function buffers() -- last used first, so Enter goes back; the one you're in is last
+        local list, here, previous = vim.fn.getbufinfo({ buflisted = 1 }), vim.fn.bufnr("%"), vim.fn.bufnr("#")
+        local function rank(b)
+            return b.bufnr == here and -1 or b.bufnr == previous and math.huge or b.lastused
+        end
+        table.sort(list, function(a, b) return rank(a) > rank(b) end)
+        local lines = vim.tbl_map(function(b)
+            local name = b.name == "" and "[No Name]" or vim.fn.fnamemodify(b.name, ":.")
+            return table.concat({ b.bufnr, name, b.lnum, b.changed == 1 and "[+]" or "" }, "\t")
+        end, list)
+        pick({
+            name = "Buffers", source = lines,
+            args = { "--delimiter=\t", "--with-nth=2,4", bat .. "--highlight-line={3} -- {2}" },
+            scroll = "+{3}-/2",
+            parse = function(line) return { bufnr = tonumber(line:match("^%d+")) } end,
+        })
+    end
+
+    vim.keymap.set("n", "<leader>sf", function() pick(files) end, { desc = "Find files" })
+    vim.keymap.set("n", "<leader>sg", function() pick(grep) end, { desc = "Grep as you type" })
+    vim.keymap.set("n", "<leader>sw", function() pick(grep, vim.fn.expand("<cword>")) end, { desc = "Grep current word" })
+    vim.keymap.set("n", "<leader>s.", recent, { desc = "Recent files" })
+    vim.keymap.set("n", "<leader><leader>", buffers, { desc = "List buffers" })
+    vim.keymap.set("n", "<leader>sr", function()
+        if last_picker then pick(last_picker, last_picker.query) end
+    end, { desc = "Reopen the last picker" })
+end
+
+-------------------------------------------------------------------------------
+-- Diagnostics and LSP
+-------------------------------------------------------------------------------
 -- Diagnostics (active if LSP is available)
 vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, { desc = "Show diagnostic" })
 vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, { desc = "Prev diagnostic" })
