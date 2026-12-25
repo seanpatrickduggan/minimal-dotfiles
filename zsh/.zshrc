@@ -4,7 +4,8 @@
 # Prompt
 # -------------------------------------------------------------------
 # Simple prompt: user@host:path (branch) $
-setopt PROMPT_SUBST
+# precmd rebuilds it each time, so PROMPT_SUBST stays off: with it on, a branch named
+# $(some-command) would run that command.
 # Override these to hardcode your prompt identity:
 # user_display="sean"
 # host_display="myhost"
@@ -18,7 +19,7 @@ git_branch() {
     ref=$(git symbolic-ref --short HEAD 2>/dev/null) \
         || ref=$(git rev-parse --short HEAD 2>/dev/null) \
         || return
-    print -n " (${ref})"
+    print -rn -- " (${ref//\%/%%})"
 }
 
 precmd() {
@@ -53,7 +54,21 @@ bindkey '^[[1;5D' backward-word      # Ctrl+Left
 bindkey '^[[3~'   delete-char        # Delete
 bindkey '^[[H'    beginning-of-line  # Home
 bindkey '^[[F'    end-of-line        # End
+bindkey '^[OH'    beginning-of-line  # Home (application mode)
+bindkey '^[OF'    end-of-line        # End (application mode)
+bindkey '^[[1~'   beginning-of-line  # Home (inside tmux)
+bindkey '^[[4~'   end-of-line        # End (inside tmux)
 bindkey '^[[Z'    reverse-menu-complete  # Shift+Tab (cycle completions backward)
+
+# Alacritty on Windows pastes CRLF line endings, which zsh reads as two newlines. That
+# breaks "\" continuations. If every newline in a paste is doubled, halve them.
+paste-fix-crlf() {
+    local text
+    zle .bracketed-paste text
+    [[ ${text//$'\n\n'/} == *$'\n'* ]] || text=${text//$'\n\n'/$'\n'}
+    LBUFFER+=$text
+}
+zle -N bracketed-paste paste-fix-crlf
 
 # Completion system
 autoload -Uz compinit && compinit
@@ -76,11 +91,17 @@ bindkey "^[OB" down-line-or-beginning-search  # Down arrow (SS3, application mod
 # -------------------------------------------------------------------
 # Environment
 # -------------------------------------------------------------------
-# Ensure 256color support (Docker/SSH can pass weird TERM values)
-[[ "$TERM" != *256color* ]] && export TERM="xterm-256color"
+# Ensure 256color support (Docker/SSH can pass weird TERM values).
+# Leave "dumb" alone: tools set it to ask for plain output.
+[[ "$TERM" != (*256color*|dumb) ]] && export TERM="xterm-256color"
 
 export EDITOR="nvim"
 export VIRTUAL_ENV_DISABLE_PROMPT=1
+
+# git and systemd run less with -X, which keeps it off the alternate screen, so the mouse
+# wheel would scroll tmux instead of the log. Same flags without X.
+export LESS="FR"
+export SYSTEMD_LESS="FRSMK"
 export PATH="$HOME/bin:$PATH"
 
 # Ripgrep shorthand (don't shadow grep — scripts depend on grep's output format)
@@ -113,10 +134,21 @@ alias l1='ls -1'
 # Aliases — Utilities
 # -------------------------------------------------------------------
 alias n='nvim'
-alias nf='nvim $(fzf)'                          # fuzzy find file → open in nvim
 alias rgf='rg --line-number . | fzf'             # fuzzy search file contents
-alias nrf='nvim $(rg --line-number . | fzf | cut -d: -f1)'  # search contents → open in nvim
 alias t='tmux'
+
+# Fuzzy find a file → open in nvim (cancelling does nothing)
+function nf {
+    local file
+    file=$(fzf) && nvim "$file"
+}
+
+# Search file contents → open in nvim at that line
+function nrf {
+    local hit
+    hit=$(rg --line-number . | fzf) || return
+    nvim "+${${hit#*:}%%:*}" "${hit%%:*}"
+}
 
 # -------------------------------------------------------------------
 # FZF integration (if available)

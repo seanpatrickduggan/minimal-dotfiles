@@ -21,6 +21,24 @@ docker run -it -v $(pwd):/home/devuser/configs minimal-dotfiles
 ./deploy.sh
 ```
 
+## Copy, Paste and Scrolling
+
+| Do this | What happens |
+|---|---|
+| Drag in a tmux pane | Copies when you let go. If you were scrolled back, you stay there |
+| Double-click / triple-click in a pane | Copies the word / line |
+| `y` in nvim | Copies. `d`, `c` and `x` stay inside nvim, so deleting never replaces your clipboard |
+| `p` in nvim | Pastes your last yank or delete from that nvim |
+| `"+p` in nvim | Pastes the newest copy from any tmux pane |
+| Terminal paste key (`Ctrl+Shift+V`) | Pastes your Windows clipboard, which also has everything copied above |
+| Wheel | Scrolls nvim, `less`, `man` and `git log` themselves, otherwise tmux history |
+| `Shift`+drag | Alacritty's own selection, ignoring tmux and nvim |
+
+- If the highlight is still there after a drag, you let go over the status bar. Press `y`.
+- `Ctrl+hjkl` moves through nvim splits and on into tmux panes. With a single pane the keys go
+  to the shell, so `Ctrl+L` clears and `Ctrl+K` cuts. `Ctrl+A` then `a` sends a real `Ctrl+A`.
+- nvim skips the clipboard for yanks over 500 KB and says so.
+
 ## Windows Client Notes
 
 These dotfiles live on the remote Linux box. The client (Windows) setup is out of scope for this repo,
@@ -39,11 +57,12 @@ bindings = [
   { key = "V", mods = "Control", action = "Paste" },
 ]
 ```
+`Ctrl+V` then no longer reaches nvim. Use `Ctrl+Q` for visual block instead.
 
 ## Ideas / TODO
 
-- [ ] If remote nvim is 0.10+, replace the manual OSC 52 clipboard implementation in `nvim/init.lua`
-      with the built-in provider: `vim.g.clipboard = require("vim.clipboard.osc52")` (check with `nvim --version`)
+- Don't switch to nvim 0.10's built-in OSC 52 provider (`vim.ui.clipboard.osc52`). Its paste asks the
+  terminal for the clipboard and waits up to 10 seconds, and Alacritty doesn't answer by default.
 
 - [ ] `Ctrl+Z` toggle between shell and backgrounded nvim
 - [ ] `mkcd` function (mkdir + cd)

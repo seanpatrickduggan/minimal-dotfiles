@@ -8,8 +8,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 link() {
     local src="$1" dst="$2"
     if [[ -e "$dst" && ! -L "$dst" ]]; then
-        echo "  backing up $dst -> ${dst}.bak"
-        mv "$dst" "${dst}.bak"
+        local bak="${dst}.bak"
+        [[ -e "$bak" ]] && bak="${dst}.bak.$(date +%Y%m%d-%H%M%S)"
+        echo "  backing up $dst -> $bak"
+        mv "$dst" "$bak"
     fi
     mkdir -p "$(dirname "$dst")"
     ln -sfn "$src" "$dst"
@@ -27,4 +29,4 @@ link "$SCRIPT_DIR/tmux/tmux.conf" "$HOME/.tmux.conf"
 # Zsh
 link "$SCRIPT_DIR/zsh/.zshrc" "$HOME/.zshrc"
 
-echo "Done. Restart your shell or run: source ~/.zshrc"
+echo "Done. Open a new shell. If tmux is already running, press Ctrl-A then R to reload it."
