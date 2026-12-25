@@ -1,4 +1,4 @@
-# Minimal .zshrc — no frameworks, no plugins
+# Minimal .zshrc — no frameworks, nothing to download
 
 # -------------------------------------------------------------------
 # Prompt
@@ -77,8 +77,6 @@ zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 zstyle ':completion:*' menu select                    # tab cycles, arrows navigate
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'  # case-insensitive matching
 
-# History-based suggestions (inline ghost text)
-# zsh-autosuggestions needs a plugin, but we can approximate with history search:
 # Up/Down search history filtered by what you've typed so far
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
 zle -N up-line-or-beginning-search
@@ -169,6 +167,22 @@ if command -v zoxide &>/dev/null; then
     eval "$(zoxide init zsh)"
     alias cd=z
 fi
+
+# -------------------------------------------------------------------
+# Suggestions and command colours (both have to load after the key bindings)
+# -------------------------------------------------------------------
+# The grey text is your last command that started the same way. Right arrow or End takes all of
+# it, Ctrl+Right one word. The script is next to this file in the repo, so follow the symlink.
+suggestions=${${(%):-%x}:A:h}/zsh-autosuggestions.zsh
+[[ -r $suggestions ]] && source $suggestions
+unset suggestions
+
+# Commands turn green when they exist and red when they don't. Comes from the EPEL package
+# zsh-syntax-highlighting, and is skipped until that is installed.
+ZSH_HIGHLIGHT_MAXLENGTH=2000 # colouring a long paste takes seconds, so leave those plain
+highlighting=/usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+[[ -r $highlighting ]] && source $highlighting
+unset highlighting
 
 # -------------------------------------------------------------------
 # Local overrides (not tracked in git)

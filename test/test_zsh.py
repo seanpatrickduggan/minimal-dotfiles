@@ -1,5 +1,7 @@
 """The shell: prompt, keys, suggestions, helpers and deploy.sh."""
 
+import pytest
+
 
 def test_home_and_end_keys(tmux):
     tmux.send("true hi")
@@ -54,6 +56,53 @@ def test_nf_cancelled_does_nothing(tmux):
 def test_deploying_again_keeps_the_first_backup(shell):
     shell.sh("rm .zshrc; echo first > .zshrc.bak; echo second > .zshrc; bash configs/deploy.sh")
     assert shell.sh("cat .zshrc.bak; cat .zshrc.bak.*").split() == ["first", "second"]
+
+
+@pytest.fixture
+def history(tmux):
+    """A new shell that remembers two commands."""
+    tmux.write(".zsh_history", ": 1700000000:0;echo older command\n: 1700000001:0;echo grey suggestion\n")
+    tmux.run("exec zsh")
+    tmux.send("\x0c")
+    return tmux
+
+
+@pytest.mark.parametrize("key, accepted", [("\x1b[C", "echo grey suggestion"), ("\x1b[F", "echo grey suggestion"),
+                                           ("\x1b[1;5C", "echo grey ")], ids=["right arrow", "End", "Ctrl+Right"])
+def test_suggestion_from_history(history, key, accepted):
+    history.send("echo g")
+    history.settle(quiet=0.4)
+    assert history.text.endswith("$ echo grey suggestion")
+    assert history.colour("suggestion") == "brightblack"
+    history.send(key)
+    history.send("!")
+    assert f"$ {accepted}!" in history.text
+
+
+def test_suggestion_is_not_run_unless_accepted(history):
+    history.send("echo g")
+    history.settle(quiet=0.4)
+    history.send("\r")
+    assert "\ng\n" in history.text
+
+
+def test_up_arrow_still_searches_history(history):
+    history.send("echo o")
+    history.send("\x1b[A")
+    assert history.text.endswith("$ echo older command")
+
+
+def test_commands_are_coloured_by_whether_they_exist(tmux):
+    tmux.send("ls")
+    assert tmux.colour("ls") == "green"
+    tmux.send("zzz")
+    assert tmux.colour("lszzz") == "red"
+
+
+def test_shell_starts_cleanly_without_the_highlighting_package(shell):
+    shell.sh("rm -r /usr/share/zsh-syntax-highlighting", user="root")
+    shell.run("clear; exec zsh")
+    assert len(shell.text.splitlines()) == 1 and shell.text.endswith("$")
 
 
 def test_long_paste_is_quick(tmux):

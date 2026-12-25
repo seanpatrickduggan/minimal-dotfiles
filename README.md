@@ -6,7 +6,7 @@ Configs for neovim, tmux, and zsh that need no plugin manager and no internet.
 
 - **nvim** — plugin-free `init.lua` with fzf pickers, LSP keymaps, ripgrep integration, netrw
 - **tmux** — vi mode, Ctrl+hjkl pane navigation, simple status bar
-- **zsh** — git branch in prompt, fzf/zoxide integration, history search, tab completion
+- **zsh** — git branch in prompt, fzf/zoxide integration, history suggestions, tab completion
 - **Dockerfile** — Rocky Linux 8 container for testing
 - **deploy.sh** — symlinks configs into place
 - **test/** — checks that use the configs in the container the way you would: keys, mouse, pastes
@@ -43,6 +43,16 @@ and `:Grep`.
   a vertical split or a tab.
 - `Tab` marks several, and `Enter` then puts them in the quickfix list. `Ctrl+Q` does that with all of them.
 - To pass `rg` flags, use `:grep`, for example `:grep -t py foo`.
+
+## Suggestions and Colours in zsh
+
+- The grey text after the cursor is your last command that started the same way. `Right` or `End` takes
+  it, `Ctrl+Right` takes one word, and typing on ignores it.
+- Commands turn green if they exist and red if they don't. This needs the `zsh-syntax-highlighting`
+  package from EPEL 8, and does nothing until it is installed.
+- `zsh/zsh-autosuggestions.zsh` is an unmodified copy of
+  [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) v0.7.1 (MIT), because EPEL 8
+  doesn't have it. To update it, replace the file.
 
 ## Copy, Paste and Scrolling
 

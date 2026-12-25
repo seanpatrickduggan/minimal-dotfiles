@@ -27,6 +27,7 @@ RUN dnf install -y \
     htop \
     fd-find \
     curl \
+    zsh-syntax-highlighting \
     && dnf clean all
 
 # Neovim 0.8 via appimage (tarball needs glibc 2.29, Rocky 8 has 2.28)
